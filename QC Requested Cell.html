@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QC Requested Cells Form</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+    body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f7f6; }
+    .container { width: 100%; max-width: 1100px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    #capture-area { background: white; padding: 10px; }
+
+    .header-section { display: flex; background-color: #FFFF00; border: 2px solid #000; border-bottom: none; font-size: 28px; font-weight: bold; color: #000; }
+    .header-title { flex: 1; padding: 16px; text-align: center; border-right: 2px solid #000; }
+    .header-lot { flex: 1; padding: 16px; text-align: left; }
+
+    /* border-collapse:separate वापरले कारण html2canvas collapse बॉर्डर नीट काढत नाही */
+    table { width: 100%; border-collapse: separate; border-spacing: 0; border-top: 2px solid #000; border-left: 2px solid #000; }
+    th, td { border-right: 2px solid #000; border-bottom: 2px solid #000; padding: 8px; text-align: center; font-size: 15px; }
+    th { background-color: #E2EFDA; font-size: 20px; font-weight: bold; color: #000; padding: 12px 8px; }
+    .sr-no { font-weight: bold; }
+
+    input[type="text"], input[type="number"] {
+        width: 95%; padding: 6px; border: 1px solid #ccc; border-radius: 4px;
+        box-sizing: border-box; font-size: 15px; text-align: center; transition: 0.3s;
+    }
+    input:focus { border-color: #42a5f5; outline: none; box-shadow: 0 0 5px rgba(66,165,245,0.5); }
+    .lot-input { background-color: #f8f9fa; font-weight: bold; }
+
+    .time-wrap { display: flex; align-items: center; gap: 4px; justify-content: center; }
+    .time-wrap input { width: 170px; }
+    .time-btn { padding: 4px 7px; font-size: 14px; background: #eee; border: 1px solid #ccc; }
+    .time-btn:hover { background: #ddd; }
+
+    .btn-group { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+    button { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.3s; }
+    .add-btn { background-color: #4CAF50; color: white; }
+    .add-btn:hover { background-color: #45a049; }
+    .image-btn { background-color: #2196F3; color: white; }
+    .image-btn:hover { background-color: #1976D2; }
+    .delete-btn { background-color: #ef5350; color: white; padding: 6px 10px; font-size: 13px; }
+    .delete-btn:hover { background-color: #d32f2f; }
+
+    .info-text { color: #d32f2f; margin-top: 15px; font-size: 14px; background: #ffebee; padding: 10px; border-radius: 4px; border: 1px solid #ffcdd2; }
+
+    .capturing input { border: none !important; background: transparent !important; box-shadow: none !important; color: #000 !important; font-weight: bold; }
+    .capturing input::placeholder { color: transparent !important; }
+
+    /* इमेज रिझल्ट विंडो */
+    #imgModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 2000; overflow: auto; padding: 20px; }
+    #imgModal .box { background: #fff; max-width: 1100px; margin: auto; padding: 15px; border-radius: 8px; }
+    #imgModal img { max-width: 100%; border: 1px solid #ccc; }
+    #imgModal .msg { margin-bottom: 10px; font-size: 15px; font-weight: bold; }
+    #imgModal .row { margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* २४ तासांचा पिकर */
+    #timePopup { display: none; position: absolute; z-index: 1000; background: #fff; border: 1px solid #888; border-radius: 6px; padding: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); text-align: left; }
+    #timePopup label { font-size: 13px; font-weight: bold; display: block; margin: 6px 0 2px; }
+    #timePopup input[type=date], #timePopup select { font-size: 15px; padding: 4px; }
+    #timePopup .pop-btns { margin-top: 10px; display: flex; gap: 6px; }
+    #timePopup button { padding: 6px 10px; font-size: 14px; }
+    .pop-ok { background: #4CAF50; color: #fff; }
+    .pop-now { background: #ff9800; color: #fff; }
+    .pop-cancel { background: #9e9e9e; color: #fff; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div id="capture-area">
+        <div class="header-section">
+            <div class="header-title">QC Requested Cells</div>
+            <div class="header-lot">Lot No :- <span id="autoLotNo">---</span></div>
+        </div>
+
+        <table id="qcTable">
+            <thead>
+                <tr>
+                    <th style="width: 50px;">Sr.No.</th>
+                    <th>Lot No.</th>
+                    <th>Cell Sr No.</th>
+                    <th>Tray No.</th>
+                    <th>Ch No.</th>
+                    <th>Test Start Time</th>
+                    <th class="action-col">Action</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+
+    <div class="info-text">
+        * टीप: Excel मधून डेटा कॉपी करून पहिल्या रांगेत पेस्ट (Ctrl+V) करा. वेळ २४ तासांत (उदा. 13-12-2026 14:30) आहे. फक्त अंक टाईप करा (131226 1430) किंवा 🕒 बटण दाबा.
+    </div>
+
+    <div class="btn-group">
+        <button class="add-btn" onclick="addRow()">+ Add New Row</button>
+        <button class="image-btn" onclick="generateAndCopyImage()">📸 इमेज तयार करा आणि कॉपी करा</button>
+    </div>
+</div>
+
+<!-- इमेज रिझल्ट -->
+<div id="imgModal">
+    <div class="box">
+        <div class="msg" id="imgMsg"></div>
+        <img id="imgPreview" alt="QC image">
+        <div class="row">
+            <button class="add-btn" onclick="downloadFromModal()">⬇️ Download</button>
+            <button class="image-btn" id="shareBtn" onclick="shareFromModal()" style="display:none">📤 Share (WhatsApp इ.)</button>
+            <button class="delete-btn" style="font-size:16px;padding:10px 15px" onclick="document.getElementById('imgModal').style.display='none'">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- २४ तास पिकर -->
+<div id="timePopup">
+    <label>तारीख</label>
+    <input type="date" id="popDate">
+    <label>वेळ (२४ तास)</label>
+    <div>
+        <select id="popHour"></select> :
+        <select id="popMin"></select>
+    </div>
+    <div class="pop-btns">
+        <button class="pop-ok" onclick="popupOk()">OK</button>
+        <button class="pop-now" onclick="popupNow()">आत्ता</button>
+        <button class="pop-cancel" onclick="closePopup()">रद्द</button>
+    </div>
+</div>
+
+<script>
+    const pad = n => String(n).padStart(2, '0');
+    const esc = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+    function rowHTML(v) {
+        v = v || {};
+        return `
+            <td class="sr-no"></td>
+            <td><input type="text" class="lot-input" placeholder="Auto" value="${esc(v.lot||'')}" readonly></td>
+            <td><input type="text" class="serial-input" placeholder="उदा. PBAG26Y27-04G1408" value="${esc(v.serial||'')}" oninput="updateLotNo(this)"></td>
+            <td><input type="text" placeholder="Tray No" value="${esc(v.tray||'')}"></td>
+            <td><input type="number" placeholder="Ch No" value="${esc(v.ch||'')}"></td>
+            <td><div class="time-wrap">
+                <input type="text" class="time-input" placeholder="DD-MM-YYYY HH:MM" maxlength="16" inputmode="numeric" value="${esc(v.time||'')}">
+                <button type="button" class="time-btn" title="तारीख/वेळ निवडा">🕒</button>
+            </div></td>
+            <td class="action-col"><button class="delete-btn" onclick="deleteRow(this)">Delete</button></td>`;
+    }
+
+    function addRow(v) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = rowHTML(v);
+        document.getElementById('tableBody').appendChild(tr);
+        updateSrNo();
+    }
+
+    function updateSrNo() {
+        document.querySelectorAll('#tableBody tr').forEach((row, i) => row.cells[0].innerText = i + 1);
+    }
+
+    function deleteRow(btn) {
+        const row = btn.closest('tr');
+        row.parentNode.removeChild(row);
+        updateSrNo();
+    }
+
+    function updateLotNo(el) {
+        const row = el.closest('tr');
+        const lotInput = row.querySelector('.lot-input');
+        if (el.value.includes('-')) {
+            const lot = el.value.split('-')[0];
+            lotInput.value = lot;
+            document.getElementById('autoLotNo').innerText = lot;
+        } else {
+            lotInput.value = "";
+        }
+    }
+
+    // ★ वेळेचा मास्क: फक्त अंक टाका → DD-MM-YYYY HH:MM
+    document.addEventListener('input', function(e) {
+        if (!e.target.classList.contains('time-input')) return;
+        const d = e.target.value.replace(/\D/g, '').slice(0, 12);
+        let out = d.slice(0, 2);
+        if (d.length > 2) out += '-' + d.slice(2, 4);
+        if (d.length > 4) out += '-' + d.slice(4, 8);
+        if (d.length > 8) out += ' ' + d.slice(8, 10);
+        if (d.length > 10) out += ':' + d.slice(10, 12);
+        e.target.value = out;
+    });
+
+    // AM/PM असलेली वेळ २४ तासांत बदला
+    function normalizeTime(s) {
+        s = (s || '').trim();
+        const m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})[ T]+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+        if (!m) return s;
+        let h = parseInt(m[4], 10);
+        const ap = (m[6] || '').toUpperCase();
+        if (ap === 'PM' && h < 12) h += 12;
+        if (ap === 'AM' && h === 12) h = 0;
+        return `${pad(m[1])}-${pad(m[2])}-${m[3]} ${pad(h)}:${m[5]}`;
+    }
+
+    // ★ २४ तास पिकर पॉपअप
+    let popTarget = null;
+    (function initPopup() {
+        const h = document.getElementById('popHour'), mi = document.getElementById('popMin');
+        for (let i = 0; i < 24; i++) h.innerHTML += `<option value="${pad(i)}">${pad(i)}</option>`;
+        for (let i = 0; i < 60; i++) mi.innerHTML += `<option value="${pad(i)}">${pad(i)}</option>`;
+    })();
+
+    document.addEventListener('click', function(e) {
+        if (e.target.classList.contains('time-btn')) {
+            popTarget = e.target.parentNode.querySelector('.time-input');
+            const m = popTarget.value.match(/^(\d{2})-(\d{2})-(\d{4}) (\d{2}):(\d{2})$/);
+            const now = new Date();
+            document.getElementById('popDate').value = m ? `${m[3]}-${m[2]}-${m[1]}` : `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+            document.getElementById('popHour').value = m ? m[4] : pad(now.getHours());
+            document.getElementById('popMin').value = m ? m[5] : pad(now.getMinutes());
+            const pop = document.getElementById('timePopup');
+            const r = e.target.getBoundingClientRect();
+            pop.style.display = 'block';
+            pop.style.top = (window.scrollY + r.bottom + 4) + 'px';
+            pop.style.left = Math.max(10, window.scrollX + r.left - 120) + 'px';
+        }
+    });
+
+    function closePopup() { document.getElementById('timePopup').style.display = 'none'; popTarget = null; }
+
+    function popupOk() {
+        const d = document.getElementById('popDate').value; // YYYY-MM-DD
+        if (popTarget && d) {
+            const p = d.split('-');
+            popTarget.value = `${p[2]}-${p[1]}-${p[0]} ${document.getElementById('popHour').value}:${document.getElementById('popMin').value}`;
+        }
+        closePopup();
+    }
+
+    function popupNow() {
+        const n = new Date();
+        document.getElementById('popDate').value = `${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`;
+        document.getElementById('popHour').value = pad(n.getHours());
+        document.getElementById('popMin').value = pad(n.getMinutes());
+    }
+
+    // ★ Excel Bulk Paste
+    document.getElementById('tableBody').addEventListener('paste', function(e) {
+        const text = (e.clipboardData || window.clipboardData).getData('Text');
+        if (!(text.includes('\t') || text.includes('\n'))) return;
+        e.preventDefault();
+
+        const rows = text.split(/\r\n|\n|\r/).filter(r => r.trim() !== '');
+        const body = document.getElementById('tableBody');
+        body.innerHTML = '';
+        let lastLot = "---";
+
+        rows.forEach(rowText => {
+            const c = rowText.split('\t');
+            let lot = "", serial = "", tray = "", ch = "", time = "";
+
+            if (c.length >= 5) {
+                [lot, serial, tray, ch, time] = c.map(x => x.trim());
+            } else if (c.length === 4) {
+                if (c[1].includes('-')) { lot = c[0].trim(); serial = c[1].trim(); tray = c[2].trim(); ch = c[3].trim(); }
+                else { serial = c[0].trim(); tray = c[1].trim(); ch = c[2].trim(); time = c[3].trim(); }
+            } else if (c.length === 3) {
+                serial = c[0].trim(); tray = c[1].trim(); ch = c[2].trim();
+            } else if (c.length === 2) {
+                tray = c[0].trim(); ch = c[1].trim();
+            }
+
+            if (serial.includes('-') && lot === "") lot = serial.split('-')[0];
+            if (lot !== "") lastLot = lot;
+
+            addRow({ lot, serial, tray, ch, time: normalizeTime(time) });
+        });
+
+        addRow();
+        document.getElementById('autoLotNo').innerText = lastLot;
+    });
+
+    // ★ इमेज तयार करणे आणि कॉपी करणे
+    async function generateAndCopyImage() {
+        const area = document.getElementById('capture-area');
+        const hidden = [];
+
+        // Action कॉलम, 🕒 बटणे आणि रिकाम्या रांगा लपवा
+        area.querySelectorAll('.action-col, .time-btn').forEach(el => { hidden.push([el, el.style.display]); el.style.display = 'none'; });
+        document.querySelectorAll('#tableBody tr').forEach(tr => {
+            const empty = [...tr.querySelectorAll('input')].every(i => i.value.trim() === '');
+            if (empty) { hidden.push([tr, tr.style.display]); tr.style.display = 'none'; }
+        });
+        area.classList.add('capturing');
+
+        let canvas;
+        try {
+            canvas = await html2canvas(area, { scale: 3, useCORS: true, backgroundColor: "#ffffff" });
+        } finally {
+            hidden.forEach(([el, d]) => el.style.display = d);
+            area.classList.remove('capturing');
+        }
+
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+
+        let copied = false;
+        if (navigator.clipboard && window.ClipboardItem && window.isSecureContext) {
+            try {
+                await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+                copied = true;
+            } catch (err) { copied = false; }
+        }
+        showImageModal(blob, copied);
+    }
+
+    let lastBlob = null;
+    function showImageModal(blob, copied) {
+        lastBlob = blob;
+        document.getElementById('imgPreview').src = URL.createObjectURL(blob);
+        document.getElementById('imgMsg').innerText = copied
+            ? "✅ इमेज कॉपी झाली आहे! आता WhatsApp / Word / कुठेही पेस्ट (Ctrl+V) करा."
+            : "⚠️ ब्राउझरने थेट कॉपी करू दिले नाही. खाली इमेजवर Right-click → 'Copy image' करा (मोबाईलवर इमेज दाबून ठेवा), किंवा Download / Share वापरा.";
+        const file = new File([blob], 'QC_Data_Image.png', { type: 'image/png' });
+        const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+        document.getElementById('shareBtn').style.display = canShare ? '' : 'none';
+        document.getElementById('imgModal').style.display = 'block';
+    }
+
+    function downloadFromModal() {
+        const link = document.createElement('a');
+        link.download = 'QC_Data_Image.png';
+        link.href = URL.createObjectURL(lastBlob);
+        link.click();
+    }
+
+    async function shareFromModal() {
+        const file = new File([lastBlob], 'QC_Data_Image.png', { type: 'image/png' });
+        try { await navigator.share({ files: [file], title: 'QC Requested Cells' }); } catch (e) {}
+    }
+
+    addRow(); // पहिली रांग
+</script>
+
+</body>
+</html>
